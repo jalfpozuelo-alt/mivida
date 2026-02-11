@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Studio Pro v3.0 - Apple Edition</title>
+    <style>
+        :root {
+            --apple-blue: #007AFF;
+            --apple-red: #FF3B30;
+            --apple-grey: #1c1c1e;
+            --bg: #000000;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            margin: 0; background: var(--bg); color: white;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        .header-fixed {
+            flex: 0 0 auto;
+            background: linear-gradient(180deg, #1c1c1e 0%, #000000 100%);
+            padding-top: env(safe-area-inset-top);
+            z-index: 10;
+        }
+
+        .now-playing {
+            display: flex; align-items: center; padding: 10px 20px; gap: 15px;
+        }
+
+        .artwork-mini {
+            width: 60px; height: 60px; border-radius: 12px;
+            object-fit: cover; box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+        }
+
+        .track-metadata { flex: 1; min-width: 0; }
+        .track-metadata h1 { font-size: 0.95rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .track-metadata p { color: rgba(255,255,255,0.5); margin: 2px 0 0; font-size: 0.8rem; }
+
+        /* BARRA DE PROGRESO (NUEVA) */
+        .progress-container {
+            width: 85%; height: 4px; background: rgba(255,255,255,0.1);
+            margin: 10px auto; border-radius: 2px; overflow: hidden;
+        }
+        #progress-bar {
+            width: 0%; height: 100%; background: var(--apple-blue);
+            transition: width 0.1s linear;
+        }
+
+        .playback-controls {
+            display: flex; justify-content: center; align-items: center; 
+            gap: 25px; padding: 5px 0 10px;
+        }
+
+        .btn-main { background: none; border: none; color: white; cursor: pointer; display: flex; align-items: center; }
+        .play-pause-circle { width: 50px; height: 50px; background: white; border-radius: 50%; color: black; font-size: 18px; justify-content: center; }
+
+        .timer-row {
+            display: flex; justify-content: center; align-items: center; gap: 15px;
+            padding-bottom: 10px; font-size: 0.7rem;
+        }
+        
+        .mode-badge {
+            color: var(--apple-blue); font-weight: 700; border: 1px solid var(--apple-blue);
+            padding: 2px 8px; border-radius: 8px; text-transform: uppercase;
+        }
+        
+        .mode-badge.active { background: var(--apple-blue); color: white; }
+
+        select { background: #2c2c2e; color: white; border: none; border-radius: 5px; font-size: 0.7rem; padding: 2px 5px; }
+
+        .library-box {
+            flex: 1;
+            background: rgba(255,255,255,0.05);
+            border-radius: 25px 25px 0 0;
+            margin: 0 10px;
+            display: flex; flex-direction: column;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.1);
+            max-height: 55vh; /* Ajuste para que todo quepa en una sola pantalla */
+        }
+
+        .library-header {
+            padding: 12px 20px; display: flex; justify-content: space-between; align-items: center;
+            background: rgba(255,255,255,0.02);
+        }
+
+        .track-list-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0 15px 80px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .track-row {
+            display: flex; align-items: center; padding: 10px;
+            border-radius: 12px; margin-bottom: 6px; background: rgba(255,255,255,0.03);
+            font-size: 0.85rem;
+        }
+        .track-row.active { background: rgba(0, 122, 255, 0.15); color: var(--apple-blue); }
+
+        .duration-tag {
+            font-size: 0.7rem; color: rgba(255,255,255,0.4); margin-left: 10px;
+        }
+
+        .fab-add {
+            position: fixed; bottom: 25px; right: 20px;
+            width: 50px; height: 50px; background: var(--apple-blue);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.4); z-index: 100;
+        }
+        #file-input { position: absolute; width: 100%; height: 100%; opacity: 0; }
+        
+        svg { fill: currentColor; }
+    </style>
+</head>
+<body>
+
+<div class="header-fixed">
+    <section class="now-playing">
+        <img id="artwork" class="artwork-mini" src="https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=200">
+        <div class="track-metadata">
+            <h1 id="display-title">Estudio Audio Pro</h1>
+            <p id="display-artist">Listo para sonar</p>
+        </div>
+    </section>
+
+    <div class="progress-container">
+        <div id="progress-bar"></div>
+    </div>
+
+    <div class="playback-controls">
+        <button class="btn-main" onclick="prev()"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+        <button class="btn-main play-pause-circle" onclick="toggle()"><span id="play-icon">▶</span></button>
+        <button class="btn-main" onclick="next()"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+    </div>
+
+    <div class="timer-row">
+        <div id="mode-btn" class="mode-badge" onclick="toggleShuffle()">Continuo</div>
+        <span>⏱ Apagar: 
+            <select id="sleep-timer" onchange="setTimer(this.value)">
+                <option value="0">OFF</option>
+                <option value="5">5m</option>
+                <option value="15">15m</option>
+                <option value="30">30m</option>
+            </select>
+        </span>
+        <span id="timer-display" style="font-weight: bold; color: var(--apple-red);"></span>
+    </div>
+</div>
+
+<section class="library-box">
+    <div class="library-header">
+        <span style="font-size: 0.7rem; font-weight: bold; opacity: 0.5;">BIBLIOTECA</span>
+        <button onclick="clearAll()" style="color:var(--apple-red); background:none; border:none; font-size:0.7rem; font-weight:600;">BORRAR TODO</button>
+    </div>
+    <div class="track-list-container" id="list"></div>
+</section>
+
+<div class="fab-add">
+    <svg width="24" height="24" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+    <input type="file" id="file-input" multiple accept=".mp3,audio/mpeg,audio/mp3">
+</div>
+
+<script>
+    const audio = new Audio();
+    audio.preload = "auto";
+    let playlist = [];
+    let currentIndex = -1;
+    let isShuffle = false;
+    let db;
+    let sleepTimeout = null;
+    let timerInterval = null;
+
+    // Actualizar barra de progreso
+    audio.ontimeupdate = () => {
+        if (audio.duration) {
+            const pct = (audio.currentTime / audio.duration) * 100;
+            document.getElementById('progress-bar').style.width = pct + "%";
+        }
+    };
+
+    function formatTime(secs) {
+        if (!secs) return "0:00";
+        const m = Math.floor(secs / 60);
+        const s = Math.floor(secs % 60);
+        return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function setupMedia(name) {
+        if ('mediaSession' in navigator) {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: name, artist: "Studio Audio Pro",
+                artwork: [{ src: 'https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?q=80&w=400', sizes: '512x512', type: 'image/jpeg' }]
+            });
+            navigator.mediaSession.setActionHandler('play', toggle);
+            navigator.mediaSession.setActionHandler('pause', toggle);
+            navigator.mediaSession.setActionHandler('nexttrack', next);
+            navigator.mediaSession.setActionHandler('previoustrack', prev);
+        }
+    }
+
+    function toggleShuffle() {
+        isShuffle = !isShuffle;
+        const btn = document.getElementById('mode-btn');
+        btn.textContent = isShuffle ? "Aleatorio" : "Continuo";
+        btn.classList.toggle('active', isShuffle);
+    }
+
+    function setTimer(minutes) {
+        clearTimeout(sleepTimeout);
+        clearInterval(timerInterval);
+        const display = document.getElementById('timer-display');
+        display.textContent = "";
+        if (minutes > 0) {
+            let secondsLeft = minutes * 60;
+            timerInterval = setInterval(() => {
+                secondsLeft--;
+                display.textContent = formatTime(secondsLeft);
+                if (secondsLeft <= 0) clearInterval(timerInterval);
+            }, 1000);
+            sleepTimeout = setTimeout(() => {
+                audio.pause();
+                document.getElementById('play-icon').textContent = "▶";
+                display.textContent = "";
+                document.getElementById('sleep-timer').value = "0";
+            }, minutes * 60 * 1000);
+        }
+    }
+
+    const request = indexedDB.open("StudioProV3", 1);
+    request.onupgradeneeded = e => e.target.result.createObjectStore("songs", { keyPath: "id", autoIncrement: true });
+    request.onsuccess = e => { db = e.target.result; reload(); };
+
+    document.getElementById('file-input').onchange = async e => {
+        const files = Array.from(e.target.files);
+        for (const f of files) {
+            const duration = await getDuration(f);
+            const tx = db.transaction("songs", "readwrite");
+            tx.objectStore("songs").add({ 
+                name: f.name.replace(/\.[^/.]+$/, ""), 
+                blob: f,
+                duration: duration 
+            });
+        }
+        reload();
+    };
+
+    // Helper para obtener duración de un archivo antes de guardarlo
+    function getDuration(file) {
+        return new Promise(resolve => {
+            const tmpAudio = new Audio();
+            tmpAudio.src = URL.createObjectURL(file);
+            tmpAudio.onloadedmetadata = () => {
+                URL.revokeObjectURL(tmpAudio.src);
+                resolve(tmpAudio.duration);
+            };
+        });
+    }
+
+    async function reload() {
+        const tx = db.transaction("songs", "readonly");
+        let rawList = await new Promise(res => tx.objectStore("songs").getAll().onsuccess = e => res(e.target.result));
+        
+        // Clasificación A-Z (Ascendente)
+        playlist = rawList.sort((a, b) => a.name.localeCompare(b.name));
+
+        const container = document.getElementById('list');
+        container.innerHTML = playlist.map((s, i) => `
+            <div class="track-row ${currentIndex === i ? 'active' : ''}" onclick="play(${i})">
+                <div style="flex:1; display: flex; justify-content: space-between; align-items: center;">
+                    <span class="t-name">${s.name}</span>
+                    <span class="duration-tag">${formatTime(s.duration)}</span>
+                </div>
+                ${currentIndex === i ? '<span style="margin-left:10px;">🔊</span>' : ''}
+            </div>
+        `).join('');
+    }
+
+    function play(i) {
+        if (i < 0 || i >= playlist.length) return;
+        currentIndex = i;
+        if (audio.src) URL.revokeObjectURL(audio.src);
+        audio.src = URL.createObjectURL(playlist[i].blob);
+        setupMedia(playlist[i].name);
+        audio.play().then(() => {
+            document.getElementById('play-icon').textContent = "⏸";
+            document.getElementById('display-title').textContent = playlist[i].name;
+            reload();
+        });
+    }
+
+    function toggle() {
+        if (!audio.src && playlist.length) return play(0);
+        if (audio.paused) { audio.play(); document.getElementById('play-icon').textContent = "⏸"; }
+        else { audio.pause(); document.getElementById('play-icon').textContent = "▶"; }
+    }
+
+    function next() { 
+        let nextIndex = isShuffle ? Math.floor(Math.random() * playlist.length) : (currentIndex + 1) % playlist.length;
+        play(nextIndex); 
+    }
+
+    function prev() { play((currentIndex - 1 + playlist.length) % playlist.length); }
+    function clearAll() { if (confirm("¿Borrar biblioteca?")) db.transaction("songs", "readwrite").objectStore("songs").clear().onsuccess = () => location.reload(); }
+
+    audio.onended = next;
+</script>
+</body>
+</html>
